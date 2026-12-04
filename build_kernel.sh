@@ -302,6 +302,8 @@ build_target() {
         make "${MAKE_OPTS[@]}" security/selinux/
         echo "[*] Compiling the Nova driver before the complete kernel..."
         make "${MAKE_OPTS[@]}" drivers/kernelsu/
+        make "${MAKE_OPTS[@]}" fs/susfs.o
+        python3 scripts/umi-nova/verify.py --driver-abi
     fi
 
     # ----------------------------------------------------

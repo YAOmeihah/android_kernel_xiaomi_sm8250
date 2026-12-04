@@ -48,6 +48,27 @@ def check_image(path, kind):
             raise ValueError(f"{path}: invalid {kind} magic")
 
 
+def check_susfs_symbols(undefined, exported):
+    missing = {name for name in undefined if name.startswith("susfs_")} - exported
+    if missing:
+        raise ValueError("SUSFS ABI is missing: " + ", ".join(sorted(missing)))
+
+
+def check_driver_abi(out_dir):
+    nm = pathlib.Path.home() / "zyc-clang/bin/llvm-nm"
+    driver = out_dir / "drivers/kernelsu/ksu.o"
+    susfs = out_dir / "fs/susfs.o"
+    undefined = subprocess.check_output([nm, "--undefined-only", driver], text=True)
+    exported = subprocess.check_output(
+        [nm, "--defined-only", "--extern-only", susfs], text=True
+    )
+    check_susfs_symbols(
+        {line.split()[-1] for line in undefined.splitlines() if line.split()},
+        {line.split()[-1] for line in exported.splitlines() if line.split()},
+    )
+    print("Compiled Nova/SUSFS symbol contract verified.")
+
+
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -102,6 +123,7 @@ def verify_package(out_dir, dist_dir):
         "nova_commit": revision(ROOT / "KernelSU"),
         "baseband_guard_commit": revision(ROOT / "Baseband-guard"),
         "susfs": "2.2.0",
+        "susfs_newer_api_extensions": False,
         "kpm": False,
         "writes_partitions": ["boot", "dtbo"],
         "sha256": {
@@ -122,11 +144,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=pathlib.Path)
     parser.add_argument("--package", action="store_true")
+    parser.add_argument("--driver-abi", action="store_true")
     args = parser.parse_args()
     if args.config:
         check_config(args.config.read_text())
         print("Resolved Nova/SUSFS configuration verified; KPM is disabled.")
     if args.package:
         verify_package(ROOT / "out_miui", ROOT / "dist")
-    if not args.config and not args.package:
-        parser.error("Choose --config or --package")
+    if args.driver_abi:
+        check_driver_abi(ROOT / "out_miui")
+    if not args.config and not args.package and not args.driver_abi:
+        parser.error("Choose --config, --driver-abi or --package")

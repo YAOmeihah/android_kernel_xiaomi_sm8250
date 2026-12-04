@@ -33,6 +33,13 @@ supercalls return before ordinary reboot handling. PID1 preinit runs before the
 sucompat exclusion gate; failed runner execution falls back to the original init
 only while its filename and original address space remain valid.
 
+The port retains SUSFS 2.2's existing process-unmounted flags and UID permission
+checks. It does not backport later SUSFS per-process NO_SU/zygote-next tags,
+per-type SELinux bookkeeping, or per-app sus-path UID filters. Calls to those
+unavailable APIs are excluded, not replaced with successful dummy functions.
+The compiled driver's SUSFS references are checked against the actual SUSFS
+object before building the rest of the kernel.
+
 ## Outputs
 
 - `APTKernel_MIUI_umi_SukiSU-Nova-SuSFS_*.zip`: the inner AK3 installation ZIP.

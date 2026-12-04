@@ -1,8 +1,21 @@
 diff --git a/kernel/feature/sucompat.c b/kernel/feature/sucompat.c
-index 6ccf37a..69b0f56 100644
+index 6ccf37a..6588ef0 100644
 --- a/kernel/feature/sucompat.c
 +++ b/kernel/feature/sucompat.c
-@@ -180,33 +180,33 @@ int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, voi
+@@ -98,9 +98,11 @@ static int ksu_handle_execveat_init(struct filename *filename, struct user_arg_p
+ 
+ 	if (likely(!strstr(filename->name, "/app_process") && !strstr(filename->name, "/adbd") &&
+ 		   !strstr(filename->name, "/stub_zygote"))) {
+-		pr_info("susfs: mark no sucompat checks for pid: '%d', exec: '%s'\n",
++		pr_info("susfs: bypass init sucompat for pid: '%d', exec: '%s'\n",
+ 			current->pid, filename->name);
++#ifndef CONFIG_UMI_NOVA_SUSFS
+ 		susfs_set_current_proc_no_su();
++#endif
+ 		/*
+ 		 * Marking proc umounted here is useless because only zygote spawned
+ 		 * processes will umount the sus mounts, tho other susfs features
+@@ -180,33 +182,33 @@ int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, voi
  	return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
  }
  
@@ -55,6 +68,91 @@ index 6ccf37a..69b0f56 100644
  	return 0;
  }
  
+diff --git a/kernel/hook/setuid_hook.c b/kernel/hook/setuid_hook.c
+index bd55641..7d41245 100644
+--- a/kernel/hook/setuid_hook.c
++++ b/kernel/hook/setuid_hook.c
+@@ -59,7 +59,9 @@ static int handle_zygote_setresuid(uid_t ruid)
+ {
+ 	// Check if spawned process is isolated service first, and force to do umount if so
+ 	if (is_isolated_process(ruid)) {
++#ifndef CONFIG_UMI_NOVA_SUSFS
+ 		susfs_set_current_proc_no_su();
++#endif
+ 		susfs_set_current_proc_umounted();
+ 		goto do_umount;
+ 	}
+@@ -78,7 +80,9 @@ static int handle_zygote_setresuid(uid_t ruid)
+ 	// - Check if spawned process is normal user app and needs to be umounted
+ 	// - Now app_profile for webview_zygote is available in KernelSU manager
+ 	if (likely(is_appuid(ruid) && ksu_uid_should_umount(ruid))) {
++#ifndef CONFIG_UMI_NOVA_SUSFS
+ 		susfs_set_current_proc_no_su();
++#endif
+ 		susfs_set_current_proc_umounted();
+ 		goto do_umount;
+ 	}
+@@ -90,7 +94,9 @@ static int handle_zygote_setresuid(uid_t ruid)
+ 	}
+ 
+ 	// Process not umounted but also root not allowed
++#ifndef CONFIG_UMI_NOVA_SUSFS
+ 	susfs_set_current_proc_no_su();
++#endif
+ 	return 0;
+ 
+ do_umount:
+@@ -106,9 +112,13 @@ static int handle_zygote_next_setresuid(uid_t ruid)
+ {
+ 	// Check if spawned process is isolated service first, and force to do umount if so
+ 	if (is_isolated_process(ruid)) {
++#ifndef CONFIG_UMI_NOVA_SUSFS
+ 		susfs_set_current_proc_no_su();
++#endif
+ 		susfs_set_current_proc_umounted();
++#ifndef CONFIG_UMI_NOVA_SUSFS
+ 		susfs_set_current_proc_umounted_for_zygote_next();
++#endif
+ 		goto do_susfs_work;
+ 	}
+ 
+@@ -126,9 +136,13 @@ static int handle_zygote_next_setresuid(uid_t ruid)
+ 	// - Check if spawned process is normal user app and needs to be umounted
+ 	// - Now app_profile for webview_zygote is available in KernelSU manager
+ 	if (likely(is_appuid(ruid) && ksu_uid_should_umount(ruid))) {
++#ifndef CONFIG_UMI_NOVA_SUSFS
+ 		susfs_set_current_proc_no_su();
++#endif
+ 		susfs_set_current_proc_umounted();
++#ifndef CONFIG_UMI_NOVA_SUSFS
+ 		susfs_set_current_proc_umounted_for_zygote_next();
++#endif
+ 		goto do_susfs_work;
+ 	}
+ 
+@@ -139,7 +153,9 @@ static int handle_zygote_next_setresuid(uid_t ruid)
+ 	}
+ 
+ 	// Process not umounted but also root not allowed
++#ifndef CONFIG_UMI_NOVA_SUSFS
+ 	susfs_set_current_proc_no_su();
++#endif
+ 	return 0;
+ 
+ do_susfs_work:
+diff --git a/kernel/manager/pkg_observer.c b/kernel/manager/pkg_observer.c
+index 72873a6..c75e550 100644
+--- a/kernel/manager/pkg_observer.c
++++ b/kernel/manager/pkg_observer.c
+@@ -110,7 +110,7 @@ static inline void ksu_rename_observer(struct dentry *old_dentry, struct dentry
+ 
+ 	pr_info("renameat: %s -> %s, /data/system d_inode: 0x%lx \n", old_dentry->d_iname, new_dentry->d_iname, system_dir_inode_ptr);
+ 	track_throne(false);
+-#if defined(CONFIG_KSU_SUSFS_SUS_PATH) 
++#if defined(CONFIG_KSU_SUSFS_SUS_PATH) && defined(CMD_SUSFS_SET_SUS_PATH_UID_FILTER)
+ 	// Renew the sus path uid bitmap filter after packages.list changed
+ 	susfs_parse_sus_path_app_strings();
+ #endif // CONFIG_KSU_SUSFS_SUS_PATH
 diff --git a/kernel/preinit/preinit.c b/kernel/preinit/preinit.c
 index 0309e39..285841b 100644
 --- a/kernel/preinit/preinit.c
@@ -68,6 +166,36 @@ index 0309e39..285841b 100644
  		ksu_close_fd(*preinit_fd);
  		memset((void *)(*filename_ptr)->name, 0, strlen((*filename_ptr)->name));
  		memcpy((void *)(*filename_ptr)->name, INIT_PATH, strlen(INIT_PATH));
+diff --git a/kernel/selinux/sepolicy.c b/kernel/selinux/sepolicy.c
+index d171463..b666c52 100644
+--- a/kernel/selinux/sepolicy.c
++++ b/kernel/selinux/sepolicy.c
+@@ -1,6 +1,6 @@
+ #define KSU_SUPPORT_ADD_TYPE
+ 
+-#ifdef CONFIG_KSU_SUSFS
++#if defined(CONFIG_KSU_SUSFS) && !defined(CONFIG_UMI_NOVA_SUSFS)
+ extern int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u32 c_type, u32 orig_avd_allowed);
+ extern int susfs_add_sus_type(const char *secctx, u32 type_value);
+ #endif // CONFIG_KSU_SUSFS
+@@ -344,7 +344,7 @@ static bool add_rule_raw(struct policydb *db, struct type_datum *src, struct typ
+ 				return false;
+ 		}
+ 
+-#ifdef CONFIG_KSU_SUSFS
++#if defined(CONFIG_KSU_SUSFS) && !defined(CONFIG_UMI_NOVA_SUSFS)
+ 		// track the allowed bits before inversion, SUSFS evades avc log
+ 		// spoofing based on this per type/class bitmap
+ 		susfs_add_sus_avd_allowed_by_type(src->value, tgt->value, cls->value, node->datum.u.data);
+@@ -1036,7 +1036,7 @@ static bool add_type(struct policydb *db, const char *type_name, bool attr)
+ {
+ 	bool ret = __add_type(db, type_name, attr);
+ 
+-#ifdef CONFIG_KSU_SUSFS
++#if defined(CONFIG_KSU_SUSFS) && !defined(CONFIG_UMI_NOVA_SUSFS)
+ 	if (ret) {
+ 		// let SUSFS track the new type so sus_avd/type based hiding keeps working
+ 		struct type_datum *type = symtab_search(&db->p_types, type_name);
 diff --git a/kernel/supercall/supercall.c b/kernel/supercall/supercall.c
 index a6d606a..a89970b 100644
 --- a/kernel/supercall/supercall.c

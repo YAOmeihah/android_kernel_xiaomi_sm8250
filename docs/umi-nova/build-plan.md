@@ -68,3 +68,11 @@ fork is `YAOmeihah/android_kernel_xiaomi_sm8250`; existing branches stay intact.
 - Ruling: preserve the fork's default branch. Branch pushes, run retries, and
   CLI dispatch after initial registration provide repeat builds; the web manual
   dispatch button requires the workflow on the default branch.
+- Cloud run 47322392681 compiled the driver and hardware tree but failed final
+  linking on five APIs from a later SUSFS revision. Keep the agreed SUSFS 2.2
+  implementation; exclude optional calls requiring newer per-process flags,
+  SELinux type bookkeeping and app-path UID parsing. Root permission checks and
+  existing process-unmounted marking remain in place.
+- Add an object-symbol contract check before the expensive full build. Two new
+  tests reproduced the missing gate before implementation.
+- Save compiler cache on failed builds as well as successful builds.

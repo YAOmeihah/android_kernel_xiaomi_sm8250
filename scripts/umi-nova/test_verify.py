@@ -62,6 +62,26 @@ class ArtifactGate(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "dtb"):
                 self.verify.check_image(path, "dtb")
 
+    def test_susfs_abi_gate_allows_ordinary_kernel_dependencies(self):
+        self.assertTrue(
+            hasattr(self.verify, "check_susfs_symbols"),
+            "The driver must be checked against the actual SUSFS object",
+        )
+        self.verify.check_susfs_symbols(
+            {"susfs_init", "kmalloc"}, {"susfs_init"}
+        )
+
+    def test_susfs_abi_gate_rejects_apis_absent_from_the_kernel(self):
+        self.assertTrue(
+            hasattr(self.verify, "check_susfs_symbols"),
+            "The driver must be checked against the actual SUSFS object",
+        )
+        with self.assertRaisesRegex(ValueError, "susfs_set_current_proc_no_su"):
+            self.verify.check_susfs_symbols(
+                {"susfs_init", "susfs_set_current_proc_no_su"},
+                {"susfs_init"},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

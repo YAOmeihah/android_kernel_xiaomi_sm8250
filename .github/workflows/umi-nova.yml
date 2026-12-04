@@ -44,10 +44,11 @@ jobs:
         run: python3 -m unittest discover -s scripts/umi-nova -p 'test_*.py'
 
       - name: Restore compiler cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ccache_mikernel
-          key: umi-nova-clang16-susfs22-${{ github.run_id }}
+          key: umi-nova-clang16-susfs22-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: umi-nova-clang16-susfs22-
 
       - name: Install the fixed compiler
@@ -98,3 +99,11 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Save compiler cache even after a compile failure
+        if: always() && !cancelled() && steps.ccache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ccache_mikernel
+          key: umi-nova-clang16-susfs22-${{ github.run_id }}-${{ github.run_attempt }}
