@@ -1742,6 +1742,11 @@ extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
 #ifdef CONFIG_UMI_NOVA_SUSFS
 extern int ksu_handle_post_execveat_sucompat(int *fd, struct filename **filename_ptr,
 				void *argv, void *envp, int *flags, int *retval);
+extern int ksu_setup_preinit_file(struct filename **filename_ptr,
+				struct user_arg_ptr *argv);
+extern int ksu_preinit_handle_post_execveat(int *fd, struct filename **filename_ptr,
+				void *argv, void *envp, int *flags, int *retval,
+				int *preinit_fd);
 #endif
 #endif
 static int __do_execve_file(int fd, struct filename *filename,
@@ -1756,9 +1761,19 @@ static int __do_execve_file(int fd, struct filename *filename,
 #ifdef CONFIG_KSU_SUSFS
 	bool ksu_exec_handled __maybe_unused = false;
 #endif
+#ifdef CONFIG_UMI_NOVA_SUSFS
+	int ksu_preinit_fd = -1;
+	struct mm_struct *ksu_preinit_mm = current->mm;
+	bool ksu_preinit_retry_safe = true;
+#endif
 
 	if (IS_ERR(filename))
 		return PTR_ERR(filename);
+#ifdef CONFIG_UMI_NOVA_SUSFS
+nova_exec_retry:
+	if (!file && filename && current->pid == 1)
+		ksu_preinit_fd = ksu_setup_preinit_file(&filename, &argv);
+#endif
 #ifdef CONFIG_KSU_SUSFS
 	if (!filename || likely(susfs_is_current_proc_umounted()))
 		goto orig_flow;
@@ -1910,6 +1925,11 @@ orig_flow:
 	return retval;
 
 out:
+#ifdef CONFIG_UMI_NOVA_SUSFS
+	/* A transferred bprm mm means exec crossed the point of no return. */
+	if (!bprm->mm)
+		ksu_preinit_retry_safe = false;
+#endif
 	if (bprm->mm) {
 		acct_arg_size(bprm, 0);
 		mmput(bprm->mm);
@@ -1927,6 +1947,19 @@ out_files:
 	if (displaced)
 		reset_files_struct(displaced);
 out_ret:
+#ifdef CONFIG_UMI_NOVA_SUSFS
+	/* Keep filename and the old argv address space alive for the fallback. */
+	if (ksu_preinit_fd >= 0 && ksu_preinit_retry_safe &&
+	    current->mm == ksu_preinit_mm &&
+	    ksu_preinit_handle_post_execveat(&fd, &filename, &argv, &envp,
+					   &flags, &retval, &ksu_preinit_fd)) {
+		ksu_preinit_fd = -1;
+		ksu_exec_handled = false;
+		pathbuf = NULL;
+		file = NULL;
+		goto nova_exec_retry;
+	}
+#endif
 	if (filename)
 		putname(filename);
 	return retval;

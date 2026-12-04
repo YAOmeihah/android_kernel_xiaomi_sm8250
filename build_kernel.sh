@@ -298,6 +298,8 @@ build_target() {
     make "${MAKE_OPTS[@]}" olddefconfig
     if [ "$KSU_FLAVOR" = "nova" ]; then
         python3 scripts/umi-nova/verify.py --config "${OUT_DIR}/.config"
+        echo "[*] Generating SELinux headers required by the Nova driver..."
+        make "${MAKE_OPTS[@]}" security/selinux/
         echo "[*] Compiling the Nova driver before the complete kernel..."
         make "${MAKE_OPTS[@]}" drivers/kernelsu/
     fi

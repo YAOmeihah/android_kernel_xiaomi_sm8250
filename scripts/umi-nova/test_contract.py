@@ -55,6 +55,30 @@ class NovaKernelContract(unittest.TestCase):
         source = (ROOT / "include/linux/susfs.h").read_text()
         self.assertIn('#define SUSFS_VERSION "v2.2.0"', source)
 
+    def test_preinit_runs_before_the_process_exclusion_gate(self):
+        source = (ROOT / "fs/exec.c").read_text()
+        start = source.index("static int __do_execve_file(")
+        body = source[start:]
+        self.assertTrue(
+            "ksu_setup_preinit_file(&filename, &argv)" in body,
+            "PID1 preinit runner must be staged independently of sucompat",
+        )
+        self.assertLess(
+            body.index("ksu_setup_preinit_file(&filename, &argv)"),
+            body.index("susfs_is_current_proc_umounted()"),
+        )
+
+    def test_preinit_retry_requires_the_original_address_space(self):
+        source = (ROOT / "fs/exec.c").read_text()
+        self.assertTrue(
+            "current->mm == ksu_preinit_mm" in source,
+            "Preinit fallback must not reuse argv after replacing the old mm",
+        )
+        self.assertTrue(
+            "ksu_preinit_handle_post_execveat" in source,
+            "A failed preinit runner must have an init fallback",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

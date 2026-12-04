@@ -57,3 +57,9 @@ fork is `YAOmeihah/android_kernel_xiaomi_sm8250`; existing branches stay intact.
   hooks, then 5 checks passed.
 - Artifact gate checks: 6 failures reproduced before implementation, then all
   11 checks passed.
+- Cloud run 47321000251 reproduced a missing generated `flask.h` when compiling
+  the driver in isolation. Build SELinux first, then the driver.
+- Review found that Nova's PID1 preinit runner needed explicit exec integration.
+  Added staging and a failure retry before releasing filename, conditional on
+  the original mm remaining installed and no irreversible exec transition.
+  Two regression contract checks failed before this change.
