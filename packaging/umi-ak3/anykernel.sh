@@ -4,7 +4,7 @@
 ### AnyKernel setup
 # global properties
 properties() { '
-kernel.string=APTKernel umi SukiSU Nova + SUSFS 2.2.0 (KPM disabled)
+kernel.string=APTKernel umi SukiSU Nova + SUSFS 2.4.0 (KPM disabled)
 do.devicecheck=1
 do.modules=0
 do.systemless=1

@@ -242,7 +242,7 @@ build_target() {
                 -e UMI_NOVA_SUSFS \
                 -d KSU_HACK_ARM64_BRANCH_LINK \
                 -d KSU_TAMPER_SYSCALL_TABLE \
-                -d KSU_SUSFS_PRIORITY_UID_FILTER \
+                -e KSU_SUSFS_PRIORITY_UID_FILTER \
                 -d KPM
         fi
     fi
@@ -303,6 +303,9 @@ build_target() {
         echo "[*] Compiling the Nova driver before the complete kernel..."
         make "${MAKE_OPTS[@]}" drivers/kernelsu/
         make "${MAKE_OPTS[@]}" fs/susfs.o
+        make "${MAKE_OPTS[@]}" fs/namei.o fs/open.o fs/stat.o fs/statfs.o \
+            fs/namespace.o fs/notify/fdinfo.o fs/proc/fd.o fs/readdir.o \
+            fs/proc_namespace.o fs/super.o kernel/sys.o block/ioprio.o
         python3 scripts/umi-nova/verify.py --driver-abi
     fi
 

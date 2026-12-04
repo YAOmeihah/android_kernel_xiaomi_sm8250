@@ -13,6 +13,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BASE = "a8adb96703d64a427c99a1456e7fbcc95ede6313"
 NOVA = "5a3ec4145059ed2c4f22c70a16a28a616e104c33"
+SUSFS_SOURCE = "d85ed77b9a7de1f345fef1b28c593d801715d714"
 
 
 def check_config(text):
@@ -23,6 +24,7 @@ def check_config(text):
         "CONFIG_KSU_SUSFS_INLINE_HOOK",
         "CONFIG_UMI_NOVA_SUSFS",
         "CONFIG_THREAD_INFO_IN_TASK",
+        "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER",
     ):
         if values.get(key) != "y":
             raise ValueError(f"{key} must resolve to y in the final .config")
@@ -30,7 +32,6 @@ def check_config(text):
         "CONFIG_KPM",
         "CONFIG_KSU_HACK_ARM64_BRANCH_LINK",
         "CONFIG_KSU_TAMPER_SYSCALL_TABLE",
-        "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER",
     ):
         if values.get(key, "n") != "n":
             raise ValueError(f"{key} must be disabled")
@@ -57,10 +58,16 @@ def check_susfs_symbols(undefined, exported):
 def check_driver_abi(out_dir):
     nm = pathlib.Path.home() / "zyc-clang/bin/llvm-nm"
     driver = out_dir / "drivers/kernelsu/ksu.o"
-    susfs = out_dir / "fs/susfs.o"
+    susfs_objects = [
+        out_dir / "fs/susfs.o",
+        out_dir / "security/selinux/ss/services.o",
+        out_dir / "drivers/kernelsu/ksu.o",
+        out_dir / "fs/namespace.o",
+        out_dir / "fs/statfs.o",
+    ]
     undefined = subprocess.check_output([nm, "--undefined-only", driver], text=True)
     exported = subprocess.check_output(
-        [nm, "--defined-only", "--extern-only", susfs], text=True
+        [nm, "--defined-only", "--extern-only", *susfs_objects], text=True
     )
     check_susfs_symbols(
         {line.split()[-1] for line in undefined.splitlines() if line.split()},
@@ -88,6 +95,8 @@ def verify_package(out_dir, dist_dir):
         check_image(images / name, name)
     if revision(ROOT / "KernelSU") != NOVA:
         raise ValueError("Nova source does not match the reviewed commit")
+    if '#define SUSFS_VERSION "v2.4.0"' not in (ROOT / "include/linux/susfs.h").read_text():
+        raise ValueError("The requested SUSFS 2.4.0 implementation is missing")
     archives = list(ROOT.glob("APTKernel_MIUI_umi_SukiSU-Nova-SuSFS_*.zip"))
     if len(archives) != 1:
         raise ValueError(f"Expected exactly one Nova AK3, found {len(archives)}")
@@ -122,8 +131,9 @@ def verify_package(out_dir, dist_dir):
         "build_commit": revision(ROOT),
         "nova_commit": revision(ROOT / "KernelSU"),
         "baseband_guard_commit": revision(ROOT / "Baseband-guard"),
-        "susfs": "2.2.0",
-        "susfs_newer_api_extensions": False,
+        "susfs": "2.4.0",
+        "susfs_upstream_commit": SUSFS_SOURCE,
+        "susfs_newer_api_extensions": True,
         "kpm": False,
         "writes_partitions": ["boot", "dtbo"],
         "sha256": {

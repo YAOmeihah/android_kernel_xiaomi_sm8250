@@ -147,4 +147,4 @@ out_aosp/
 /scripts/umi-nova/__pycache__/
 /prepare.log
 /build.log
-!/scripts/umi-nova/nova-susfs22.patch
+!/scripts/umi-nova/nova-susfs24.patch

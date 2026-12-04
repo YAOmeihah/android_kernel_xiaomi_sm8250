@@ -51,9 +51,12 @@ class NovaKernelContract(unittest.TestCase):
                 rf"extern int {symbol}\(int \*dfd, const char __user \*\*filename_user",
             )
 
-    def test_existing_susfs_version_is_preserved(self):
+    def test_requested_susfs_version_is_present(self):
         source = (ROOT / "include/linux/susfs.h").read_text()
-        self.assertIn('#define SUSFS_VERSION "v2.2.0"', source)
+        self.assertTrue(
+            '#define SUSFS_VERSION "v2.4.0"' in source,
+            "The requested SUSFS 2.4.0 implementation must be present",
+        )
 
     def test_preinit_runs_before_the_process_exclusion_gate(self):
         source = (ROOT / "fs/exec.c").read_text()
@@ -65,7 +68,7 @@ class NovaKernelContract(unittest.TestCase):
         )
         self.assertLess(
             body.index("ksu_setup_preinit_file(&filename, &argv)"),
-            body.index("susfs_is_current_proc_umounted()"),
+            body.index("susfs_is_current_proc_no_su()"),
         )
 
     def test_preinit_retry_requires_the_original_address_space(self):

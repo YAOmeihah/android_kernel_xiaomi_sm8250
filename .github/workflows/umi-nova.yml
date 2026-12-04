@@ -1,5 +1,5 @@
 name: Build Mi 10 Nova SUSFS
-run-name: umi MIUI - Nova + SUSFS 2.2 - KPM disabled
+run-name: umi MIUI - Nova + SUSFS 2.4.0 - KPM disabled
 
 on:
   push:
@@ -48,8 +48,10 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ccache_mikernel
-          key: umi-nova-clang16-susfs22-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: umi-nova-clang16-susfs22-
+          key: umi-nova-clang16-susfs24-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            umi-nova-clang16-susfs24-
+            umi-nova-clang16-susfs22-
 
       - name: Install the fixed compiler
         run: |
@@ -80,7 +82,7 @@ jobs:
       - name: Upload the verified build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: umi-MIUI-Nova-SUSFS22-noKPM-${{ github.run_number }}
+          name: umi-MIUI-Nova-SUSFS240-noKPM-${{ github.run_number }}
           path: dist/
           if-no-files-found: error
           compression-level: 0
@@ -106,4 +108,4 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ccache_mikernel
-          key: umi-nova-clang16-susfs22-${{ github.run_id }}-${{ github.run_attempt }}
+          key: umi-nova-clang16-susfs24-${{ github.run_id }}-${{ github.run_attempt }}

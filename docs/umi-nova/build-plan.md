@@ -1,5 +1,8 @@
 # Mi 10 Nova build
 
+This document records the original SUSFS 2.2 investigation. The user changed the
+target to SUSFS v2.4.0; [susfs24-port.md](susfs24-port.md) is the active scope.
+
 ## Agreed scope
 
 Build an experimental AnyKernel3 artifact for Xiaomi Mi 10 (`umi`) using the

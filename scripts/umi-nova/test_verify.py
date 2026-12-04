@@ -23,6 +23,7 @@ class ArtifactGate(unittest.TestCase):
             "CONFIG_KSU=y\nCONFIG_KSU_SUSFS=y\n"
             "CONFIG_KSU_SUSFS_INLINE_HOOK=y\nCONFIG_THREAD_INFO_IN_TASK=y\n"
             "CONFIG_UMI_NOVA_SUSFS=y\n"
+            "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y\n"
             "# CONFIG_KPM is not set\n"
         )
 
@@ -36,6 +37,7 @@ class ArtifactGate(unittest.TestCase):
                 "CONFIG_KSU=y\nCONFIG_KSU_SUSFS=y\n"
                 "CONFIG_KSU_SUSFS_INLINE_HOOK=y\nCONFIG_THREAD_INFO_IN_TASK=y\n"
                 "CONFIG_UMI_NOVA_SUSFS=y\n"
+                "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y\n"
                 "CONFIG_KPM=y\n"
             )
 
@@ -45,6 +47,7 @@ class ArtifactGate(unittest.TestCase):
                 "CONFIG_KSU=y\nCONFIG_KSU_SUSFS=y\n"
                 "CONFIG_KSU_SUSFS_INLINE_HOOK=y\nCONFIG_THREAD_INFO_IN_TASK=y\n"
                 "CONFIG_UMI_NOVA_SUSFS=y\n"
+                "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y\n"
                 "CONFIG_KSU_HACK_ARM64_BRANCH_LINK=y\n"
             )
 

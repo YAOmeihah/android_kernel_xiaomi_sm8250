@@ -1775,7 +1775,7 @@ nova_exec_retry:
 		ksu_preinit_fd = ksu_setup_preinit_file(&filename, &argv);
 #endif
 #ifdef CONFIG_KSU_SUSFS
-	if (!filename || likely(susfs_is_current_proc_umounted()))
+	if (!filename || likely(susfs_is_current_proc_no_su()))
 		goto orig_flow;
 	if (static_branch_likely(&ksu_su_compat_enabled)) {
 		if (static_branch_unlikely(&susfs_is_sdcard_android_data_not_decrypted))

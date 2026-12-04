@@ -22,9 +22,11 @@ gh workflow run umi-nova.yml \
 GitHub's web **Run workflow** button requires the workflow file on the default
 branch. This change keeps the fork's default branch intact.
 
-The workflow preserves the APTKernel 20260821 hardware tree and SUSFS 2.2.0,
-fetches a fixed Nova builtin-new commit, and builds with KPM disabled. See
-[build-plan.md](build-plan.md) for the fixed source references.
+The workflow preserves the APTKernel 20260821 hardware tree, ports the official
+SUSFS v2.4.0 implementation to Linux 4.19, fetches a fixed Nova builtin-new commit,
+and builds with KPM disabled. See [susfs24-port.md](susfs24-port.md) for the
+current source references and port requirements. The earlier
+[build-plan.md](build-plan.md) records the superseded 2.2 build investigation.
 
 The compatibility patch preserves the existing 4.19 userspace-path ABI for stat
 and access hooks. Unsupported newer SUSFS commands are excluded. The exec hook
@@ -33,12 +35,18 @@ supercalls return before ordinary reboot handling. PID1 preinit runs before the
 sucompat exclusion gate; failed runner execution falls back to the original init
 only while its filename and original address space remain valid.
 
-The port retains SUSFS 2.2's existing process-unmounted flags and UID permission
-checks. It does not backport later SUSFS per-process NO_SU/zygote-next tags,
-per-type SELinux bookkeeping, or per-app sus-path UID filters. Calls to those
-unavailable APIs are excluded, not replaced with successful dummy functions.
-The compiled driver's SUSFS references are checked against the actual SUSFS
-object before building the rest of the kernel.
+The port includes the 2.4 NO_SU/zygote-next flags, per-type SELinux bookkeeping,
+per-app sus-path UID filters, priority UID filtering and revised KSTAT/statfs
+spoofing. SELinux context, access and status handling uses the actual 4.19 policy
+structures and locking; it does not replace the hardware tree with a GKI kernel.
+The compiled driver's SUSFS references are checked against the real SUSFS and
+SELinux objects before building the rest of the kernel.
+
+Normal open redirection is resolved before opening or truncating the original.
+Redirect-enabled opens use the filesystem's lookup/create route instead of an
+atomic-open callback. Filesystems without a supported create route return
+`EOPNOTSUPP`; remote concurrent creation can return `EEXIST`. Hardware and runtime
+filesystem validation is still required.
 
 ## Outputs
 

@@ -19,8 +19,8 @@ fetch_fixed() {
 }
 
 fetch_fixed https://github.com/SukiSU-Nova/SukiSU-Nova.git KernelSU "$NOVA_COMMIT"
-git -C KernelSU apply --check ../scripts/umi-nova/nova-susfs22.patch
-git -C KernelSU apply ../scripts/umi-nova/nova-susfs22.patch
+git -C KernelSU apply --check ../scripts/umi-nova/nova-susfs24.patch
+git -C KernelSU apply ../scripts/umi-nova/nova-susfs24.patch
 test ! -e drivers/kernelsu
 ln -s ../KernelSU/kernel drivers/kernelsu
 printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
