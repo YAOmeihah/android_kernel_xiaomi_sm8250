@@ -63,3 +63,8 @@ fork is `YAOmeihah/android_kernel_xiaomi_sm8250`; existing branches stay intact.
   Added staging and a failure retry before releasing filename, conditional on
   the original mm remaining installed and no irreversible exec transition.
   Two regression contract checks failed before this change.
+- Independent source review of follow-up commit d83c513654c38fb9f08e63a50fd9a2643a701649:
+  no remaining actionable blockers; all 13 checks and Bash syntax passed.
+- Ruling: preserve the fork's default branch. Branch pushes, run retries, and
+  CLI dispatch after initial registration provide repeat builds; the web manual
+  dispatch button requires the workflow on the default branch.

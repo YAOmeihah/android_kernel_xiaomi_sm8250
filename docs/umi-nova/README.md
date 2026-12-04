@@ -7,8 +7,20 @@ workflow.
 
 ## Run on GitHub
 
-Open Actions, select **Build Mi 10 Nova SUSFS**, and run it using branch
-`codex/umi-nova-susfs`. A push to that branch also starts the workflow.
+Open Actions, select the existing **Build Mi 10 Nova SUSFS** run, and use
+**Re-run all jobs** to build the same revision again. A push to branch
+`codex/umi-nova-susfs` starts a build of the new revision.
+
+After the workflow's first run, it can also be dispatched through GitHub CLI:
+
+```bash
+gh workflow run umi-nova.yml \
+  --repo YAOmeihah/android_kernel_xiaomi_sm8250 \
+  --ref codex/umi-nova-susfs
+```
+
+GitHub's web **Run workflow** button requires the workflow file on the default
+branch. This change keeps the fork's default branch intact.
 
 The workflow preserves the APTKernel 20260821 hardware tree and SUSFS 2.2.0,
 fetches a fixed Nova builtin-new commit, and builds with KPM disabled. See
@@ -17,7 +29,9 @@ fetches a fixed Nova builtin-new commit, and builds with KPM disabled. See
 The compatibility patch preserves the existing 4.19 userspace-path ABI for stat
 and access hooks. Unsupported newer SUSFS commands are excluded. The exec hook
 installs Nova's su-session fd only after a handled exec succeeds. Consumed Nova
-supercalls return before ordinary reboot handling.
+supercalls return before ordinary reboot handling. PID1 preinit runs before the
+sucompat exclusion gate; failed runner execution falls back to the original init
+only while its filename and original address space remain valid.
 
 ## Outputs
 
