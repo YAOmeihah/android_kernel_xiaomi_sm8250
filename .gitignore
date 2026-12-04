@@ -137,3 +137,14 @@ kernel/configs/android-*.cfg
 
 out_miui/
 out_aosp/
+
+# Fixed dependencies and generated output for the umi Nova workflow.
+/KernelSU/
+/Baseband-guard/
+/anykernel/
+/.umi-nova-prepared
+/dist/
+/scripts/umi-nova/__pycache__/
+/prepare.log
+/build.log
+!/scripts/umi-nova/nova-susfs22.patch

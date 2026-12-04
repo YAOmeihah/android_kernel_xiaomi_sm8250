@@ -316,9 +316,14 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
 	char buffer[256];
 	int ret = 0;
 #ifdef CONFIG_KSU_SUSFS
-    if (system_state == SYSTEM_RUNNING) {
-        ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
-    }
+	if (system_state == SYSTEM_RUNNING) {
+#ifdef CONFIG_UMI_NOVA_SUSFS
+		if (!ksu_handle_sys_reboot(magic1, magic2, cmd, &arg))
+			return 0;
+#else
+		ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
+#endif
+	}
 #endif
 
 

@@ -39,6 +39,18 @@ for arg in "$@"; do
     esac
 done
 
+KSU_FLAVOR="${KSU_FLAVOR:-resukisu}"
+if [ "$KSU_FLAVOR" = "nova" ]; then
+    if [ "$DEVICE_NAME" != "umi" ] || [ "$TARGET_OS" != "miui" ] || [ "$ENABLE_KSU" -ne 1 ]; then
+        echo "[!] The reviewed Nova integration requires: umi ksu miui"
+        exit 1
+    fi
+    if [ "$(cat .umi-nova-prepared 2>/dev/null)" != "5a3ec4145059ed2c4f22c70a16a28a616e104c33" ]; then
+        echo "[!] Run bash scripts/umi-nova/prepare.sh in a fresh checkout first."
+        exit 1
+    fi
+fi
+
 # ==========================================
 # Configuration & Environment
 # ==========================================
@@ -72,12 +84,16 @@ mkdir -p "$CCACHE_DIR"
 # KernelSU Setup
 # ==========================================
 if [ "$ENABLE_KSU" -eq 1 ]; then
+    if [ "$KSU_FLAVOR" = "nova" ]; then
+        echo "[*] Using the fixed SukiSU Nova integration prepared for umi."
+    else
     echo "==========================================="
     echo " [*] Initializing KernelSU (ReSukiSU) Setup"
     echo "==========================================="
     echo "[*] Downloading and running ReSukiSU remote setup script..."
     curl -LSs "https://raw.githubusercontent.com/ReSukiSU/ReSukiSU/main/kernel/setup.sh" | bash
     echo "[+] KernelSU setup finished."
+    fi
 fi
 
 # ==========================================
@@ -87,7 +103,11 @@ echo "==========================================="
 echo " [*] Initializing Baseband-guard Setup"
 echo "==========================================="
 echo "[*] Downloading and running Baseband-guard remote setup script..."
-wget -O- https://github.com/vc-teahouse/Baseband-guard/raw/main/setup.sh | bash
+if [ "$KSU_FLAVOR" = "nova" ]; then
+    echo "[*] Using the fixed Baseband-guard integration."
+else
+    wget -O- https://github.com/vc-teahouse/Baseband-guard/raw/main/setup.sh | bash
+fi
 
 echo "[*] Patching security/Kconfig for baseband_guard..."
 sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
@@ -102,7 +122,12 @@ echo " [*] Initializing AnyKernel3 Workspace"
 echo "==========================================="
 rm -rf anykernel
 echo "[*] Cloning AnyKernel3..."
-git clone https://github.com/AstideLabs/AnyKernel3 -b kona --single-branch --depth=1 anykernel
+if [ "$KSU_FLAVOR" = "nova" ]; then
+    cp -a packaging/umi-ak3 anykernel
+    chmod +x anykernel/tools/* anykernel/META-INF/com/google/android/update-binary
+else
+    git clone https://github.com/AstideLabs/AnyKernel3 -b kona --single-branch --depth=1 anykernel
+fi
 echo "[+] AnyKernel3 cloned successfully."
 echo "[*] Adjusting AnyKernel3..."
 sed -i "s/^device\.name1=.*/device.name1=${DEVICE_NAME}/" anykernel/anykernel.sh
@@ -211,6 +236,15 @@ build_target() {
             -e KSU \
             -e THREAD_INFO_IN_TASK \
             -e KSU_SUSFS
+        if [ "$KSU_FLAVOR" = "nova" ]; then
+            scripts/config --file "${OUT_DIR}/.config" \
+                -e KSU_SUSFS_INLINE_HOOK \
+                -e UMI_NOVA_SUSFS \
+                -d KSU_HACK_ARM64_BRANCH_LINK \
+                -d KSU_TAMPER_SYSCALL_TABLE \
+                -d KSU_SUSFS_PRIORITY_UID_FILTER \
+                -d KPM
+        fi
     fi
 
     # 3. MIUI configurations
@@ -262,6 +296,11 @@ build_target() {
     # We always need to re-evaluate dependencies because BBG is injected unconditionally
     echo "[*] Updating config (make olddefconfig)..."
     make "${MAKE_OPTS[@]}" olddefconfig
+    if [ "$KSU_FLAVOR" = "nova" ]; then
+        python3 scripts/umi-nova/verify.py --config "${OUT_DIR}/.config"
+        echo "[*] Compiling the Nova driver before the complete kernel..."
+        make "${MAKE_OPTS[@]}" drivers/kernelsu/
+    fi
 
     # ----------------------------------------------------
     # Compilation
@@ -297,6 +336,9 @@ build_target() {
         local KSU_ZIP_STR="NoKernelSU"
         if [ "$ENABLE_KSU" -eq 1 ]; then
             KSU_ZIP_STR="ReSukiSU-SuSFS"
+            if [ "$KSU_FLAVOR" = "nova" ]; then
+                KSU_ZIP_STR="SukiSU-Nova-SuSFS"
+            fi
         fi
         local GIT_COMMIT_ID=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
         local OS_UPPER=$(echo "$OS_TYPE" | tr '[:lower:]' '[:upper:]')

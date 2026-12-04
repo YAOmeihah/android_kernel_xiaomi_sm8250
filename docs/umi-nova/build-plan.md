@@ -1,0 +1,59 @@
+# Mi 10 Nova build
+
+## Agreed scope
+
+Build an experimental AnyKernel3 artifact for Xiaomi Mi 10 (`umi`) using the
+MIUI/HyperOS build path. Preserve APTKernel's hardware configuration and SUSFS
+2.2.0. Replace ReSukiSU with SukiSU Nova. Disable KPM. Do not flash a device or
+publish a release automatically.
+
+The user selected GitHub Actions and approved APTKernel as the base. The existing
+fork is `YAOmeihah/android_kernel_xiaomi_sm8250`; existing branches stay intact.
+
+## Fixed inputs
+
+- Kernel base: `a8adb96703d64a427c99a1456e7fbcc95ede6313`
+- Nova builtin-new: `5a3ec4145059ed2c4f22c70a16a28a616e104c33`
+- Compiler: ZyC Clang `16.0.6-20260807`
+- Compiler archive SHA256:
+  `c11341a58e15cebc4e25472291791ae6a5dceb3675c9dfde2cb035ad893b6ae0`
+- SUSFS: the kernel base's existing 2.2.0 implementation
+
+## Implementation
+
+1. Add contract checks for the existing SUSFS ABI and package contents.
+2. Adapt the kernel's exec/reboot/read hooks and Nova's user-path hooks. Guard
+   Nova commands which require a newer SUSFS API instead of inventing support.
+3. Add a preparation script which fetches the fixed Nova commit, checks the
+   compatibility patch, and integrates it without executing a moving setup URL.
+4. Add a dedicated umi/MIUI Actions workflow. Pin third-party inputs, compile the
+   Nova object first, verify the resolved kernel configuration, then build the
+   full kernel.
+5. Package with the installation template from the known APTKernel ZIP. Preserve
+   the original license and tools. Generate source/config/image checksums and
+   upload artifacts without creating a release.
+6. Run local contract checks, review the complete diff, push the isolated branch,
+   run Actions, inspect failures, and download a successful artifact.
+
+## Verification
+
+- Contract tests must reject missing Nova exec completion and consumed-reboot
+  handling, an incompatible path-pointer ABI, and KPM-enabled configurations.
+- Shell syntax and workflow structure checks run before pushing.
+- The cloud build must compile and link the actual Nova driver and kernel.
+- Packaging must require nonempty Image, dtb and dtbo.img, limit device checking
+  to umi, and include no stale prebuilt kernel files.
+- A successful compile is not an on-device boot or compatibility test.
+
+## Execution record
+
+- Inspected the user's existing fork and confirmed Actions is enabled.
+- Created an isolated Linux checkout and branch `codex/umi-nova-susfs`.
+- Ruling: use WSL's Linux filesystem for source inspection because Windows
+  rejects Linux kernel paths such as `aux.c`.
+- Ruling: vendor the known installation template because the original
+  `AstideLabs/AnyKernel3` download currently returns HTTP 404.
+- Kernel contract checks: 3 failures reproduced before adapting exec/reboot/read
+  hooks, then 5 checks passed.
+- Artifact gate checks: 6 failures reproduced before implementation, then all
+  11 checks passed.

@@ -1,0 +1,73 @@
+diff --git a/kernel/feature/sucompat.c b/kernel/feature/sucompat.c
+index 6ccf37a..69b0f56 100644
+--- a/kernel/feature/sucompat.c
++++ b/kernel/feature/sucompat.c
+@@ -180,33 +180,33 @@ int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, voi
+ 	return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
+ }
+ 
+-int ksu_handle_faccessat(int *dfd, struct filename **filename_ptr, int *mode, int *__unused_flags)
++/* APTKernel 4.19 SUSFS 2.2 hooks run before getname(), using a user pointer. */
++static void ksu_susfs22_user_path_to_sh(const char __user **filename_user)
+ {
+-	struct filename *filename = *filename_ptr;
++	char path[sizeof(SU_PATH)];
++	long length;
+ 
+-	if (unlikely(IS_ERR(filename) || filename->name == NULL))
+-		return 0;
++	if (!filename_user || !*filename_user)
++		return;
+ 
+-	if (likely(memcmp(filename->name, su_path, sizeof(su_path))))
+-		return 0;
++	length = strncpy_from_user(path, *filename_user, sizeof(path));
++	if (length != sizeof(SU_PATH) - 1 ||
++	    memcmp(path, su_path, sizeof(su_path)))
++		return;
+ 
+-	pr_info("ksu_handle_faccessat: su->sh!\n");
+-	memcpy_inline(filename->name, sh_path, sizeof(sh_path));
+-	return 0;
++	*filename_user = sh_user_path();
+ }
+ 
+-int ksu_handle_stat(int *dfd, struct filename **filename_ptr, int *flags)
++int ksu_handle_faccessat(int *dfd, const char __user **filename_user,
++			int *mode, int *__unused_flags)
+ {
+-	struct filename *filename = *filename_ptr;
+-
+-	if (unlikely(IS_ERR(filename) || filename->name == NULL))
+-		return 0;
+-
+-	if (likely(memcmp(filename->name, su_path, sizeof(su_path))))
+-		return 0;
++	ksu_susfs22_user_path_to_sh(filename_user);
++	return 0;
++}
+ 
+-	pr_info("ksu_handle_stat: su->sh!\n");
+-	memcpy_inline(filename->name, sh_path, sizeof(sh_path));
++int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags)
++{
++	ksu_susfs22_user_path_to_sh(filename_user);
+ 	return 0;
+ }
+ 
+diff --git a/kernel/supercall/supercall.c b/kernel/supercall/supercall.c
+index a6d606a..a89970b 100644
+--- a/kernel/supercall/supercall.c
++++ b/kernel/supercall/supercall.c
+@@ -99,9 +99,11 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user
+ 		case CMD_SUSFS_ADD_SUS_PATH_LOOP:
+ 			susfs_add_sus_path_loop(arg);
+ 			return 0;
++#ifdef CMD_SUSFS_SET_SUS_PATH_UID_FILTER
+ 		case CMD_SUSFS_SET_SUS_PATH_UID_FILTER:
+ 			susfs_set_sus_path_uid_filter(arg);
+ 			return 0;
++#endif
+ #endif // CONFIG_KSU_SUSFS_SUS_PATH
+ #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+ 		case CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS:
