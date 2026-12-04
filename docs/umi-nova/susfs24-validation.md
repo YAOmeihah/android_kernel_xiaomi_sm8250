@@ -42,6 +42,14 @@ that collision after correction.
 The GitHub Actions run and generated manifest are the authority for the exact
 build commit, full compiler/link result and artifact checksums.
 
+Build `47336813286` for source `98f83df5b8e843a3f2e029f91745d48f058b7b01`
+completed successfully on 2026-12-04 at 20:49:48 Asia/Shanghai. The full build,
+link, compiled-symbol gate and artifact checks passed. Local download checks
+also verified the ZIP CRC, umi guard and all manifest/config/image hashes.
+The resulting AK3 SHA256 is:
+
+`ab73df99a3a0fb60120339d96e678eeeac14d3d83e8ab49f59efa11d17932a08`
+
 ## Remaining Runtime Validation
 
 No phone has been flashed. Boot, module migration, camera, Wi-Fi, charging,
