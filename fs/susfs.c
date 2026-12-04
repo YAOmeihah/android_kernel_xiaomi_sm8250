@@ -1163,7 +1163,8 @@ void susfs_sus_kstat_spoof_generic_fillattr(struct inode *inode, struct kstat *s
 out_spoof_kstat:
 	rcu_read_lock();
 	hash_for_each_possible_rcu(SUS_KSTAT_HLIST, entry, node, target_ino) {
-		if (entry->target_dev == target_dev &&
+		if (entry->target_ino == target_ino &&
+			entry->target_dev == target_dev &&
 			entry->is_fuse == is_fuse)
 		{
 			SUSFS_LOGI("spoofing kstat for vfs_getattr_nosec, target_ino: %lu, target_dev: %u\n",
@@ -1232,7 +1233,8 @@ void susfs_sus_kstat_spoof_show_map_vma(struct inode *inode, dev_t *out_dev, uns
 out_spoof_kstat:
 	rcu_read_lock();
 	hash_for_each_possible_rcu(SUS_KSTAT_HLIST, entry, node, target_ino) {
-		if (entry->target_dev == target_dev &&
+		if (entry->target_ino == target_ino &&
+			entry->target_dev == target_dev &&
 			entry->is_fuse == is_fuse)
 		{
 			SUSFS_LOGI("spoofing kstat for show_map_vma, target_ino: %lu, target_dev: %u\n", target_ino, target_dev);
@@ -1254,7 +1256,8 @@ int susfs_sus_kstat_spoof_vfs_statfs(struct inode *inode, struct kstatfs *buf, b
 
 	rcu_read_lock();
 	hash_for_each_possible_rcu(SUS_KSTAT_HLIST, entry, node, target_inode->i_ino) {
-		if (entry->target_dev == inode->i_sb->s_dev)
+		if (entry->target_ino == target_inode->i_ino &&
+			entry->target_dev == inode->i_sb->s_dev)
 		{
 			SUSFS_LOGI("spoofing kstat for vfs_statfs, target_ino: %lu, target_dev: %u\n", target_inode->i_ino, target_inode->i_sb->s_dev);
 			memcpy(buf, &entry->spoofed_kstatfs, sizeof(struct kstatfs));
@@ -1271,7 +1274,8 @@ void susfs_sus_kstat_spoof_inotify_fdinfo(unsigned long *out_target_ino, dev_t *
 
 	rcu_read_lock();
 	hash_for_each_possible_rcu(SUS_KSTAT_HLIST, entry, node, *out_target_ino) {
-		if (entry->target_dev == *out_target_dev)
+		if (entry->target_ino == *out_target_ino &&
+			entry->target_dev == *out_target_dev)
 		{
 			SUSFS_LOGI("spoofing kstat for inotify_fdinfo, target_ino: %lu, target_dev: %u\n", *out_target_ino, *out_target_dev);
 			*out_target_ino = entry->info.spoofed_ino;
@@ -1288,7 +1292,8 @@ void susfs_sus_kstat_spoof_proc_fd_seq_show(int *out_target_mnt_id, unsigned lon
 
 	rcu_read_lock();
 	hash_for_each_possible_rcu(SUS_KSTAT_HLIST, entry, node, *out_target_ino) {
-		if (entry->target_dev == target_dev)
+		if (entry->target_ino == *out_target_ino &&
+			entry->target_dev == target_dev)
 		{
 			SUSFS_LOGI("spoofing kstat for proc_fd_seq_show, target_ino: %lu, target_dev: %u\n", *out_target_ino, target_dev);
 			*out_target_mnt_id = entry->spoofed_mnt_id;
@@ -1632,7 +1637,8 @@ struct filename *susfs_open_redirect_spoof_do_sys_openat(struct inode *inode) {
 	int srcu_idx = srcu_read_lock(&susfs_srcu_open_redirect);
 
 	hash_for_each_possible_rcu(OPEN_REDIRECT_HLIST, entry, node, inode->i_ino) {
-		if (!entry->reversed_lookup_only &&
+		if (entry->target_ino == inode->i_ino &&
+			!entry->reversed_lookup_only &&
 			entry->target_dev == inode->i_sb->s_dev)
 		{
 			switch(entry->info.uid_scheme) {
@@ -1677,7 +1683,8 @@ int susfs_open_redirect_spoof_vfs_readlink(struct inode *inode, char __user *buf
 	int ret;
 
 	hash_for_each_possible_rcu(OPEN_REDIRECT_HLIST, entry, node, inode->i_ino) {
-		if (entry->reversed_lookup_only &&
+		if (entry->target_ino == inode->i_ino &&
+			entry->reversed_lookup_only &&
 			entry->target_dev == inode->i_sb->s_dev)
 		{
 			SUSFS_LOGI("spoof path '%s' to '%s'\n",
@@ -1696,7 +1703,8 @@ int susfs_open_redirect_spoof_do_proc_readlink(struct inode *inode, char *tmp_bu
 	int srcu_idx = srcu_read_lock(&susfs_srcu_open_redirect);
 
 	hash_for_each_possible_rcu(OPEN_REDIRECT_HLIST, entry, node, inode->i_ino) {
-		if (entry->reversed_lookup_only &&
+		if (entry->target_ino == inode->i_ino &&
+			entry->reversed_lookup_only &&
 			entry->target_dev == inode->i_sb->s_dev)
 		{
 			SUSFS_LOGI("spoof path '%s' to '%s'\n",
@@ -1725,7 +1733,8 @@ int susfs_open_redirect_spoof_show_map_vma_srcu(struct inode *inode, unsigned lo
 	}
 
 	hash_for_each_possible_rcu(OPEN_REDIRECT_HLIST, entry, node, inode->i_ino) {
-		if (entry->reversed_lookup_only &&
+		if (entry->target_ino == inode->i_ino &&
+			entry->reversed_lookup_only &&
 			entry->target_dev == inode->i_sb->s_dev)
 		{
 			SUSFS_LOGI("spoof maps ino/dev/name for redirected path: '%s'\n",
@@ -2375,7 +2384,6 @@ struct watch_dir {
 	u32 mask;
 	struct path kpath;
 	struct inode *inode;
-	struct fsnotify_mark *mark;
 };
 
 static struct fsnotify_group *g;
@@ -2383,8 +2391,7 @@ static struct fsnotify_group *g;
 static struct watch_dir g_watch = { .path = "/data/media/0", // we choose the underlying f2fs /data/media/0 instead of the FUSE /sdcard
 									.mask = (FS_EVENT_ON_CHILD | FS_ISDIR | FS_OPEN_PERM) };
 
-static int add_mark_on_inode(struct inode *inode, u32 mask,
-								struct fsnotify_mark **out);
+static int add_mark_on_inode(struct inode *inode, u32 mask);
 
 static unsigned long sdcard_cleanup_scheduled;
 static struct delayed_work sdcard_cleanup_dwork;
@@ -2424,16 +2431,18 @@ static int watch_one_dir(struct watch_dir *wd)
 	if (!wd->inode) {
 		SUSFS_LOGE("wd->inode is NULL\n");
 		path_put(&wd->kpath);
+		memset(&wd->kpath, 0, sizeof(wd->kpath));
 		return -ENOENT;
 	}
 	ihold(wd->inode);
 
-	ret = add_mark_on_inode(wd->inode, wd->mask, &wd->mark);
+	ret = add_mark_on_inode(wd->inode, wd->mask);
 	if (ret) {
 		SUSFS_LOGE("add mark failed for %s (%d)\n", wd->path, ret);
 		iput(wd->inode);
 		wd->inode = NULL;
 		path_put(&wd->kpath);
+		memset(&wd->kpath, 0, sizeof(wd->kpath));
 		return ret;
 	}
 	SUSFS_LOGI("watching %s\n", wd->path);
@@ -2461,16 +2470,21 @@ static SUSFS_DECL_FSNOTIFY_OPS(susfs_handle_sdcard_inode_event)
 	return 0;
 }
 
+static void susfs_sdcard_free_mark(struct fsnotify_mark *mark)
+{
+	kfree(mark);
+}
+
 static const struct fsnotify_ops fsnotify_ops = {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
 	.handle_inode_event = susfs_handle_sdcard_inode_event,
 #else
 	.handle_event = susfs_handle_sdcard_inode_event,
 #endif
+	.free_mark = susfs_sdcard_free_mark,
 };
 
-static int add_mark_on_inode(struct inode *inode, u32 mask,
-								struct fsnotify_mark **out)
+static int add_mark_on_inode(struct inode *inode, u32 mask)
 {
 	struct fsnotify_mark *m;
 
@@ -2485,7 +2499,7 @@ static int add_mark_on_inode(struct inode *inode, u32 mask,
 		fsnotify_put_mark(m);
 		return -EINVAL;
 	}
-	*out = m;
+	fsnotify_put_mark(m);
 	return 0;
 }
 
@@ -2524,6 +2538,11 @@ static int susfs_sdcard_monitor_fn(void *data)
 	ret = watch_one_dir(&g_watch);
 
 	SUSFS_LOGI("ret: %d\n", ret);
+	if (ret) {
+		fsnotify_destroy_group(g);
+		g = NULL;
+		return ret;
+	}
 
 	return 0;
 }
