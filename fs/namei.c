@@ -3456,28 +3456,6 @@ skip_orig_flow:
 		dput(dentry);
 		dentry = NULL;
 	}
-#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
-	/*
-	 * atomic_open may open an existing remote file before finish_open().
-	 * Resolve uncached entries first; negative entries still use atomic
-	 * creation, while positive entries follow the normal pre-open check.
-	 */
-	if (nd->open_redirect && dir_inode->i_op->atomic_open &&
-	    d_in_lookup(dentry)) {
-		struct dentry *res = dir_inode->i_op->lookup(dir_inode, dentry,
-							  nd->flags);
-
-		d_lookup_done(dentry);
-		if (unlikely(res)) {
-			if (IS_ERR(res)) {
-				error = PTR_ERR(res);
-				goto out_dput;
-			}
-			dput(dentry);
-			dentry = res;
-		}
-	}
-#endif
 	if (dentry->d_inode) {
 		/* Cached positive dentry: will open in f_op->open */
 		goto out_no_open;
@@ -3518,6 +3496,11 @@ skip_orig_flow:
 		goto no_open;
 	}
 
+#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+	/* Remote atomic opens can truncate before finish_open can redirect. */
+	if (nd->open_redirect)
+		goto no_open;
+#endif
 	if (dir_inode->i_op->atomic_open) {
 		error = atomic_open(nd, dentry, path, file, op, open_flag,
 				    mode);
@@ -3547,6 +3530,10 @@ no_open:
 		audit_inode_child(dir_inode, dentry, AUDIT_TYPE_CHILD_CREATE);
 		if (!dir_inode->i_op->create) {
 			error = -EACCES;
+#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
+			if (nd->open_redirect && dir_inode->i_op->atomic_open)
+				error = -EOPNOTSUPP;
+#endif
 			goto out_dput;
 		}
 		error = dir_inode->i_op->create(dir_inode, dentry, mode,
